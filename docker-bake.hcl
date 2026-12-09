@@ -14,7 +14,7 @@ variable "SUPERVISOR_VERSION" {
 
 # renovate: datasource=github-releases depName=M-S-Software-Engineering-AG/env2yml
 variable "ENV2YML_VERSION" {
-  default = "v1.2.3"
+  default = "v1.2.5"
 }
 
 # renovate: datasource=github-releases depName=M-S-Software-Engineering-AG/container-healthcheck
