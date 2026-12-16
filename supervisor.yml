@@ -13,6 +13,8 @@ processes:
       load_secrets:
         exit: success
         ignore_exit_when_disabled: true
+      register_lapi:
+        exit: success
   register_lapi:
     path: /usr/local/bin/cscli
     arguments: ["machines", "add", "localhost", "--auto", "--force"]
@@ -21,8 +23,6 @@ processes:
       load_secrets:
         exit: success
         ignore_exit_when_disabled: true
-      register_capi:
-        exit: success
   install_collections:
     path: /usr/local/bin/cscli
     type: one_shot

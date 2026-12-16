@@ -525,7 +525,11 @@ account, so blindly re-running it would leave a trail of dead ones.
 
 Disable it (to keep CrowdSec off `api.crowdsec.net` entirely) with
 `SUPERVISOR_PROCESSES__REGISTER_CAPI__ENABLED: "false"`; CrowdSec logs that CAPI
-is disabled and starts normally.
+is disabled and starts normally. That works because the image ships an **empty**
+`credentials.yaml`: CrowdSec treats an empty file as "not registered", but a
+*missing* one is fatal. So if you bind-mount an empty host directory at
+`/etc/crowdsec/capi` with registration disabled, put an empty `credentials.yaml`
+in it.
 
 **Running HA?** A CAPI account is one machine to the Central API, so only one
 instance may register and sync with CAPI — the rest reuse its credentials. See

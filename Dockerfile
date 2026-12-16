@@ -21,7 +21,8 @@ RUN yq -i ' \
       .api.server.online_client.credentials_path = "/etc/crowdsec/capi/credentials.yaml" \
     ' etc/crowdsec/config.yaml
 
-RUN mkdir -p var/lib/crowdsec/log supervisor_environment etc/crowdsec/capi
+RUN mkdir -p var/lib/crowdsec/log supervisor_environment etc/crowdsec/capi \
+    && touch etc/crowdsec/capi/credentials.yaml
 
 RUN wget -q -O container-supervisor \
     https://github.com/M-S-Software-Engineering-AG/container-supervisor/releases/download/$SUPERVISOR_VERSION/container-supervisor-linux-$TARGETARCH$TARGETVARIANT \
