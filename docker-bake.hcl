@@ -19,7 +19,7 @@ variable "ENV2YML_VERSION" {
 
 # renovate: datasource=github-releases depName=M-S-Software-Engineering-AG/container-healthcheck
 variable "HEALTHCHECK_VERSION" {
-  default = "v1.0.0"
+  default = "v1.0.1"
 }
 
 # Set by the release workflow from the git tags; this default only tags local builds.
