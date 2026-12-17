@@ -33,3 +33,20 @@ func TestIsRegistered(t *testing.T) {
 		t.Fatal("real login: want registered")
 	}
 }
+
+func TestCreateCredentialsFile(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "credentials.yaml")
+	if err := createCredentialsFile(p); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(p); err != nil || len(b) != 0 {
+		t.Fatalf("missing file: want empty file, got %q %v", b, err)
+	}
+	os.WriteFile(p, []byte("login: x\n"), 0o600)
+	if err := createCredentialsFile(p); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(p); string(b) != "login: x\n" {
+		t.Fatalf("existing file: want untouched, got %q", b)
+	}
+}

@@ -48,24 +48,24 @@ COPY register-bouncer/ register-bouncer/
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH GOARM=${TARGETVARIANT#v} \
     go build -o /out/register-bouncer ./register-bouncer
 
-FROM --platform=$BUILDPLATFORM golang:1.27-bookworm AS register-capi-build
+FROM --platform=$BUILDPLATFORM golang:1.27-bookworm AS capi-helper-build
 
 ARG TARGETOS
 ARG TARGETARCH
 ARG TARGETVARIANT
 
-WORKDIR /register-capi
+WORKDIR /capi-helper
 
 COPY go.mod .
-COPY register-capi/ register-capi/
+COPY capi-helper/ capi-helper/
 
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH GOARM=${TARGETVARIANT#v} \
-    go build -o /out/register-capi ./register-capi
+    go build -o /out/capi-helper ./capi-helper
 
 FROM $BASE_IMAGE
 COPY --from=upstream /usr/local/bin/crowdsec /usr/local/bin/cscli /usr/local/bin/
 COPY --from=register-bouncer-build /out/register-bouncer /usr/local/bin/register-bouncer
-COPY --from=register-capi-build /out/register-capi /usr/local/bin/register-capi
+COPY --from=capi-helper-build /out/capi-helper /usr/local/bin/capi-helper
 COPY --from=config /staging/container-supervisor /staging/env2yml /staging/healthcheck /usr/local/bin/
 COPY --from=config --chown=65532:65532 /staging/etc/crowdsec/ /etc/crowdsec/
 COPY --from=config --chown=65532:65532 /staging/var/lib/crowdsec/ /var/lib/crowdsec/

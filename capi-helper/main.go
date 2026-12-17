@@ -1,6 +1,8 @@
 package main
 
 import (
+	"errors"
+	"io/fs"
 	"log"
 	"os"
 	"strings"
@@ -9,14 +11,44 @@ import (
 
 const cscli = "/usr/local/bin/cscli"
 
+const usage = "usage: capi-helper create-credentials-file|register-capi <credentials path>"
+
 func main() {
 	log.SetFlags(0)
 
-	if len(os.Args) < 2 || strings.HasPrefix(os.Args[1], "-") {
-		log.Fatal("credentials file path is required as the first argument")
+	if len(os.Args) != 3 {
+		log.Fatal(usage)
 	}
-	path := os.Args[1]
+	path := os.Args[2]
 
+	switch os.Args[1] {
+	case "create-credentials-file":
+		if err := createCredentialsFile(path); err != nil {
+			log.Fatal(err)
+		}
+	case "register-capi":
+		registerCAPI(path)
+	default:
+		log.Fatal(usage)
+	}
+}
+
+// createCredentialsFile creates an empty credentials file if none exists and
+// never touches an existing one. Every cscli call fails when credentials_path
+// is missing, which is what a fresh bind mount over /etc/crowdsec/capi hides;
+// an empty file means "not registered".
+func createCredentialsFile(path string) error {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if errors.Is(err, fs.ErrExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return f.Close()
+}
+
+func registerCAPI(path string) {
 	if isRegistered(path) {
 		log.Printf("CAPI already registered in %s, skipping", path)
 		return

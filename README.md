@@ -480,8 +480,8 @@ have to remember.
 worth persisting can be a volume without carrying the rest of `/etc/crowdsec`.
 The baked `register_capi` process fills it in before CrowdSec starts, so the
 community blocklist and signal sharing are enabled out of the box — no manual
-step. It is a `one_shot` that runs a small `register-capi` Go helper (source
-under `register-capi/`): the helper **skips** when the credentials file already
+step. It is a `one_shot` that runs `capi-helper register-capi <path>`, a small Go
+helper (source under `capi-helper/`): it **skips** when the credentials file already
 holds a `login`, and otherwise runs
 `cscli capi register -f <path>`. Registering once rather than every start is the
 whole point of the guard — each `cscli capi register` call creates a *new* CAPI
@@ -506,14 +506,15 @@ account, so blindly re-running it would leave a trail of dead ones.
   persisted volume that carries an empty or half-written file. "Already
   registered" means a non-empty `login:`; anything else (missing, empty, no
   `login`) triggers a registration.
-- **The credentials path is the helper's one argument** in `supervisor.yml`
-  (`arguments: ["/etc/crowdsec/capi/credentials.yaml"]`), used both for the
-  guard and for `-f`. Move it by overriding that argument **and** matching
-  `config.yaml`'s `online_client.credentials_path` (and mount a volume at the new
-  directory):
+- **The credentials path is the helper's second argument** in `supervisor.yml`
+  (`arguments: ["register-capi", "/etc/crowdsec/capi/credentials.yaml"]`), used
+  both for the guard and for `-f`. Move it by overriding the arguments of
+  `register_capi` **and** `prepare_capi`, and `config.yaml`'s
+  `online_client.credentials_path` (and mount a volume at the new directory):
 
   ```yaml
-      SUPERVISOR_PROCESSES__REGISTER_CAPI__ARGUMENTS: /some/other/dir/credentials.yaml
+      SUPERVISOR_PROCESSES__REGISTER_CAPI__ARGUMENTS: register-capi /some/other/dir/credentials.yaml
+      SUPERVISOR_PROCESSES__PREPARE_CAPI__ARGUMENTS: create-credentials-file /some/other/dir/credentials.yaml
   ```
 - **`on_failure: continue`**, so registration failing (it talks to
   `api.crowdsec.net`, which may be unreachable) is logged and CrowdSec still
@@ -525,11 +526,13 @@ account, so blindly re-running it would leave a trail of dead ones.
 
 Disable it (to keep CrowdSec off `api.crowdsec.net` entirely) with
 `SUPERVISOR_PROCESSES__REGISTER_CAPI__ENABLED: "false"`; CrowdSec logs that CAPI
-is disabled and starts normally. That works because the image ships an **empty**
-`credentials.yaml`: CrowdSec treats an empty file as "not registered", but a
-*missing* one is fatal. So if you bind-mount an empty host directory at
-`/etc/crowdsec/capi` with registration disabled, put an empty `credentials.yaml`
-in it.
+is disabled and starts normally. That works because the file always exists:
+CrowdSec treats an empty file as "not registered", but a *missing* one is fatal
+to every `cscli` call. The image ships it empty, and since a bind mount of an
+empty host directory at `/etc/crowdsec/capi` hides that, the `prepare_capi`
+process (`capi-helper create-credentials-file <path>`) creates it empty before `register_lapi`
+runs if it is missing. It never touches an existing file, and it runs whether
+`register_capi` is enabled or not.
 
 **Running HA?** A CAPI account is one machine to the Central API, so only one
 instance may register and sync with CAPI — the rest reuse its credentials. See
@@ -777,7 +780,7 @@ CI uses the shared
 
 | Workflow | Runs | Does |
 | --- | --- | --- |
-| `CI` | pull requests | `go vet`/`go test` (`register-bouncer`, `register-capi`) and builds every bake target for every platform, no push |
+| `CI` | pull requests | `go vet`/`go test` (`register-bouncer`, `capi-helper`) and builds every bake target for every platform, no push |
 | `Auto tag` | push to `main`, or by hand | when anything outside docs and `.github` changed since the last `<version>-Y.Z` tag: tags the commit with the next `<version>-Y.Z`; after a Renovate merge it waits until no other Renovate PR is pending, so a batch ships as one release |
 | `Release` | push of a `<version>-Y.Z` tag | builds, Trivy-scans (fails on `HIGH`/`CRITICAL`), pushes (including the rolling `:<version>-Y` image tag), creates the GitHub release |
 | `Daily scan` | daily 08:00 Europe/Zurich | Trivy-scans the published `latest` and `latest-debug` without rebuilding |
@@ -792,7 +795,7 @@ For breaking repackaging, run `Auto tag` by hand with `breaking` ticked to get
 Both scans skip the `crowdsec` and `cscli` binaries (`skip-files` in `trivy.yaml`): they are copied verbatim from
 upstream, so we can't patch them, and fixes only arrive with a new `CROWDSEC_VERSION`.
 
-`register-bouncer` and `register-capi` are packages of the repo-root `go.mod`
+`register-bouncer` and `capi-helper` are packages of the repo-root `go.mod`
 (not modules of their own) so the shared `go-pr` check runs their tests.
 
 ## Cross-platform builds
@@ -812,5 +815,5 @@ docker buildx bake
 emulated: the CrowdSec binaries come from the upstream image for the target
 platform, the stage that edits the configuration and downloads
 container-supervisor runs on `$BUILDPLATFORM`, and `register-bouncer` and
-`register-capi` cross-compile on `$BUILDPLATFORM` too. Adding a platform works as long
+`capi-helper` cross-compile on `$BUILDPLATFORM` too. Adding a platform works as long
 as `crowdsecurity/crowdsec` and container-supervisor both publish one.

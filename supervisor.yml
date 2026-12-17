@@ -4,17 +4,23 @@ processes:
   load_secrets:
     type: prepare_secrets
     enabled: false
+  prepare_capi:
+    path: /usr/local/bin/capi-helper
+    arguments: ["create-credentials-file", "/etc/crowdsec/capi/credentials.yaml"]
+    type: one_shot
   register_lapi:
     path: /usr/local/bin/cscli
     arguments: ["machines", "add", "localhost", "--auto", "--force"]
     type: one_shot
     depends_on:
+      prepare_capi:
+        exit: success
       load_secrets:
         exit: success
         ignore_exit_when_disabled: true
   register_capi:
-    path: /usr/local/bin/register-capi
-    arguments: ["/etc/crowdsec/capi/credentials.yaml"]
+    path: /usr/local/bin/capi-helper
+    arguments: ["register-capi", "/etc/crowdsec/capi/credentials.yaml"]
     type: one_shot
     on_failure: continue
     depends_on:
